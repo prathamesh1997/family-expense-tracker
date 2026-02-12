@@ -153,6 +153,12 @@
             width: 100%;
             border-collapse: collapse;
             margin-top: 15px;
+            overflow-x: auto;
+            display: block;
+        }
+
+        .transactions-table table {
+            width: 100%;
         }
 
         .transactions-table th,
@@ -172,20 +178,12 @@
             background: #f8f9fa;
         }
 
-        .investment-indicator {
-            display: inline-block;
-            padding: 4px 8px;
-            background: #43e97b;
-            color: white;
-            border-radius: 4px;
-            font-size: 0.85em;
-        }
-
         .month-selector {
             display: flex;
             gap: 10px;
             margin-bottom: 20px;
             align-items: center;
+            flex-wrap: wrap;
         }
 
         .alert {
@@ -206,9 +204,10 @@
             border: 1px solid #ffeaa7;
         }
 
-        .chart-container {
-            height: 300px;
-            margin-top: 20px;
+        .alert-error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
         }
 
         @media (max-width: 768px) {
@@ -219,173 +218,148 @@
             .header h1 {
                 font-size: 1.8em;
             }
+
+            .month-selector {
+                flex-direction: column;
+            }
+
+            .month-selector input,
+            .month-selector button {
+                width: 100%;
+            }
         }
 
-        .setup-section {
-            background: white;
-            padding: 30px;
-            border-radius: 15px;
-            max-width: 600px;
-            margin: 50px auto;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        .config-notice {
+            background: #fff3cd;
+            border: 2px solid #ffc107;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px auto;
+            max-width: 800px;
+            text-align: center;
         }
 
-        .setup-section h2 {
-            color: #667eea;
-            margin-bottom: 20px;
+        .config-notice h3 {
+            color: #856404;
+            margin-bottom: 10px;
         }
 
-        .setup-instructions {
-            background: #f8f9fa;
-            padding: 15px;
-            border-radius: 8px;
-            margin: 20px 0;
+        .config-notice p {
+            color: #856404;
             line-height: 1.6;
         }
 
-        .setup-instructions ol {
-            margin-left: 20px;
-        }
-
-        .setup-instructions li {
-            margin: 10px 0;
-        }
-
-        .hidden {
-            display: none;
+        .config-notice code {
+            background: #fff;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: monospace;
         }
     </style>
 </head>
 <body>
-    <!-- Setup Screen -->
-    <div id="setupScreen" class="setup-section">
-        <h2>📊 Family Expense Tracker Setup</h2>
-        <div class="setup-instructions">
-            <h3>Google Sheets Setup Instructions:</h3>
-            <ol>
-                <li>Create a new Google Sheet</li>
-                <li>Go to <strong>Extensions → Apps Script</strong></li>
-                <li>Copy and paste the provided Apps Script code</li>
-                <li>Click <strong>Deploy → New Deployment</strong></li>
-                <li>Select type: <strong>Web App</strong></li>
-                <li>Set "Execute as": <strong>Me</strong></li>
-                <li>Set "Who has access": <strong>Anyone</strong></li>
-                <li>Click <strong>Deploy</strong> and copy the Web App URL</li>
-            </ol>
+    <div class="container">
+        <div class="header">
+            <h1>💰 Family Expense Tracker</h1>
+            <p>Track contributions, expenses, and mutual fund investments</p>
         </div>
-        
-        <div class="form-group">
-            <label for="apiUrl">Google Apps Script Web App URL:</label>
-            <input type="url" id="apiUrl" placeholder="https://script.google.com/macros/s/YOUR_SCRIPT_ID/exec">
+
+        <!-- Configuration Notice (will be hidden after setup) -->
+        <div id="configNotice" class="config-notice">
+            <h3>⚠️ Configuration Required</h3>
+            <p>
+                <strong>Admin Setup:</strong> Edit this HTML file and paste your Google Apps Script URL in the <code>CONFIG</code> section below (around Line 340).<br>
+                After saving, share this file with your family - they won't need any setup!
+            </p>
         </div>
-        
-        <button class="btn" onclick="saveApiUrl()">Connect to Google Sheets</button>
-    </div>
 
-    <!-- Main Application -->
-    <div id="mainApp" class="hidden">
-        <div class="container">
-            <div class="header">
-                <h1>💰 Family Expense Tracker</h1>
-                <p>Track contributions, expenses, and mutual fund investments</p>
+        <div id="alertContainer"></div>
+
+        <!-- Statistics Dashboard -->
+        <div class="stats-grid">
+            <div class="stat-card balance">
+                <h3>Current Balance</h3>
+                <div class="value" id="currentBalance">₹0</div>
             </div>
-
-            <div id="alertContainer"></div>
-
-            <!-- Statistics Dashboard -->
-            <div class="stats-grid">
-                <div class="stat-card balance">
-                    <h3>Current Balance</h3>
-                    <div class="value" id="currentBalance">₹0</div>
-                </div>
-                <div class="stat-card invested">
-                    <h3>Total Invested</h3>
-                    <div class="value" id="totalInvested">₹0</div>
-                </div>
-                <div class="stat-card expenses">
-                    <h3>Monthly Expenses</h3>
-                    <div class="value" id="monthlyExpenses">₹0</div>
-                </div>
-                <div class="stat-card">
-                    <h3>Monthly Contributions</h3>
-                    <div class="value" id="monthlyContributions">₹0</div>
-                </div>
+            <div class="stat-card invested">
+                <h3>Total Invested</h3>
+                <div class="value" id="totalInvested">₹0</div>
             </div>
-
-            <div class="main-grid">
-                <!-- Add Transaction Form -->
-                <div class="card">
-                    <h2>➕ Add Transaction</h2>
-                    <div id="transactionForm">
-                        <div class="form-group">
-                            <label for="date">Date:</label>
-                            <input type="date" id="date" required>
-                        </div>
-                        
-                        <div class="form-group">
-                            <label for="type">Type:</label>
-                            <select id="type" required onchange="toggleFields()">
-                                <option value="">Select Type</option>
-                                <option value="contribution">Contribution</option>
-                                <option value="expense">Expense</option>
-                                <option value="investment">Mutual Fund Investment</option>
-                            </select>
-                        </div>
-                        
-                        <div class="form-group" id="contributorGroup">
-                            <label for="contributor">Contributor:</label>
-                            <select id="contributor">
-                                <option value="">Select Contributor</option>
-                                <option value="Prathamesh Sawant">Prathamesh Sawant</option>
-                                <option value="Dnyandev Sawant">Dnyandev Sawant</option>
-                                <option value="Pandhari Sawant">Pandhari Sawant</option>
-                                <option value="Pundlik Sawant">Pundlik Sawant</option>
-                                <option value="Pandurang Sawant">Pandurang Sawant</option>
-                                <option value="Vinay Sawant">Vinay Sawant</option>
-                                <option value="Vijay Sawant">Vijay Sawant</option>
-                                <option value="Kashiram Sawant">Kashiram Sawant</option>
-                            </select>
-                        </div>
-                        
-                        <div class="form-group">
-                            <label for="description">Description:</label>
-                            <input type="text" id="description" required placeholder="Enter description">
-                        </div>
-                        
-                        <div class="form-group">
-                            <label for="amount">Amount (₹):</label>
-                            <input type="number" id="amount" required placeholder="0">
-                        </div>
-                        
-                        <div class="form-group hidden" id="investmentFields">
-                            <label for="investmentValue">Current Valuation (₹):</label>
-                            <input type="number" id="investmentValue" placeholder="0">
-                        </div>
-                        
-                        <button type="button" class="btn" onclick="handleAddTransaction()">Add Transaction</button>
-                    </div>
-                </div>
-
-                <!-- Monthly Report -->
-                <div class="card">
-                    <h2>📈 Monthly Report</h2>
-                    
-                    <div class="month-selector">
-                        <label for="reportMonth">Select Month:</label>
-                        <input type="month" id="reportMonth">
-                        <button class="btn" style="width: auto; padding: 10px 20px;" onclick="loadMonthlyReport()">Load Report</button>
-                    </div>
-                    
-                    <div id="monthlyReportData">
-                        <p style="text-align: center; color: #999; padding: 40px;">Select a month to view report</p>
-                    </div>
-                </div>
+            <div class="stat-card expenses">
+                <h3>Monthly Expenses</h3>
+                <div class="value" id="monthlyExpenses">₹0</div>
             </div>
+            <div class="stat-card">
+                <h3>Monthly Contributions</h3>
+                <div class="value" id="monthlyContributions">₹0</div>
+            </div>
+        </div>
 
-            <!-- Recent Transactions -->
+        <div class="main-grid">
+            <!-- Add Transaction Form -->
             <div class="card">
-                <h2>📝 Recent Transactions</h2>
-                <table class="transactions-table" id="transactionsTable">
+                <h2>➕ Add Transaction</h2>
+                <form id="transactionForm">
+                    <div class="form-group">
+                        <label for="date">Date:</label>
+                        <input type="date" id="date" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="type">Type:</label>
+                        <select id="type" required onchange="toggleFields()">
+                            <option value="">Select Type</option>
+                            <option value="contribution">Contribution</option>
+                            <option value="expense">Expense</option>
+                            <option value="investment">Mutual Fund Investment</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group" id="contributorGroup" style="display:none;">
+                        <label for="contributor">Contributor:</label>
+                        <input type="text" id="contributor" placeholder="Name">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="description">Description:</label>
+                        <input type="text" id="description" required placeholder="Enter description">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="amount">Amount (₹):</label>
+                        <input type="number" id="amount" required placeholder="0" step="0.01">
+                    </div>
+                    
+                    <div class="form-group" id="investmentFields" style="display:none;">
+                        <label for="investmentValue">Current Valuation (₹):</label>
+                        <input type="number" id="investmentValue" placeholder="0" step="0.01">
+                    </div>
+                    
+                    <button type="submit" class="btn">Add Transaction</button>
+                </form>
+            </div>
+
+            <!-- Monthly Report -->
+            <div class="card">
+                <h2>📈 Monthly Report</h2>
+                
+                <div class="month-selector">
+                    <label for="reportMonth">Select Month:</label>
+                    <input type="month" id="reportMonth">
+                    <button class="btn" style="width: auto; padding: 10px 20px;" onclick="loadMonthlyReport()">Load Report</button>
+                </div>
+                
+                <div id="monthlyReportData">
+                    <p style="text-align: center; color: #999; padding: 40px;">Select a month to view report</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Transactions -->
+        <div class="card">
+            <h2>📝 Recent Transactions</h2>
+            <div class="transactions-table">
+                <table>
                     <thead>
                         <tr>
                             <th>Date</th>
@@ -398,7 +372,7 @@
                     </thead>
                     <tbody id="transactionsBody">
                         <tr>
-                            <td colspan="6" style="text-align: center; color: #999;">No transactions yet</td>
+                            <td colspan="6" style="text-align: center; color: #999;">Loading...</td>
                         </tr>
                     </tbody>
                 </table>
@@ -407,25 +381,23 @@
     </div>
 
     <script>
-        let API_URL = localStorage.getItem('apiUrl') || '';
-        
-        // Initialize
-        if (API_URL) {
-            document.getElementById('setupScreen').classList.add('hidden');
-            document.getElementById('mainApp').classList.remove('hidden');
-            initializeApp();
-        }
+        // ═══════════════════════════════════════════════════════════════
+        // 📝 ADMIN CONFIGURATION - PASTE YOUR GOOGLE APPS SCRIPT URL HERE
+        // ═══════════════════════════════════════════════════════════════
+        const CONFIG = {
+            // Replace the URL below with your Google Apps Script Web App URL
+            // Example: 'https://script.google.com/macros/s/AKfycbx.../exec'
+            GOOGLE_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbxW18qJp8q2LN-vBmSOduYc6X6V_ujK5emwkAkAnb4e2w1ONBtyKW4qQoYlwGu3_m4m/exec'
+        };
+        // ═══════════════════════════════════════════════════════════════
 
-        function saveApiUrl() {
-            const url = document.getElementById('apiUrl').value.trim();
-            if (!url) {
-                alert('Please enter the Google Apps Script URL');
-                return;
-            }
-            localStorage.setItem('apiUrl', url);
-            API_URL = url;
-            document.getElementById('setupScreen').classList.add('hidden');
-            document.getElementById('mainApp').classList.remove('hidden');
+        const API_URL = CONFIG.GOOGLE_SCRIPT_URL;
+        
+        // Check if configured
+        if (API_URL === 'PASTE_YOUR_GOOGLE_APPS_SCRIPT_URL_HERE') {
+            document.getElementById('configNotice').style.display = 'block';
+        } else {
+            document.getElementById('configNotice').style.display = 'none';
             initializeApp();
         }
 
@@ -450,17 +422,19 @@
             
             if (type === 'contribution') {
                 contributorGroup.style.display = 'block';
-                investmentFields.classList.add('hidden');
+                investmentFields.style.display = 'none';
             } else if (type === 'investment') {
                 contributorGroup.style.display = 'none';
-                investmentFields.classList.remove('hidden');
+                investmentFields.style.display = 'block';
             } else {
                 contributorGroup.style.display = 'none';
-                investmentFields.classList.add('hidden');
+                investmentFields.style.display = 'none';
             }
         }
 
         async function loadDashboard() {
+            if (API_URL === 'PASTE_YOUR_GOOGLE_APPS_SCRIPT_URL_HERE') return;
+            
             try {
                 const response = await fetch(`${API_URL}?action=getDashboard`);
                 const data = await response.json();
@@ -473,15 +447,21 @@
                     
                     // Check if investment is needed
                     if (data.currentBalance > 10000) {
-                        showAlert('Investment Opportunity: Balance exceeds ₹10,000. Consider investing in Mutual Fund.', 'warning');
+                        showAlert('💡 Investment Opportunity: Balance exceeds ₹10,000. Consider investing in Mutual Fund!', 'warning');
                     }
                 }
             } catch (error) {
                 console.error('Error loading dashboard:', error);
+                showAlert('Error loading dashboard data. Please check your connection.', 'error');
             }
         }
 
         async function loadTransactions() {
+            if (API_URL === 'PASTE_YOUR_GOOGLE_APPS_SCRIPT_URL_HERE') {
+                document.getElementById('transactionsBody').innerHTML = '<tr><td colspan="6" style="text-align: center; color: #999;">Please configure Google Apps Script URL</td></tr>';
+                return;
+            }
+            
             try {
                 const response = await fetch(`${API_URL}?action=getTransactions&limit=20`);
                 const data = await response.json();
@@ -491,24 +471,27 @@
                     tbody.innerHTML = data.transactions.map(t => `
                         <tr>
                             <td>${formatDate(t.date)}</td>
-                            <td>${t.type}</td>
+                            <td>${capitalizeFirst(t.type)}</td>
                             <td>${t.contributor || '-'}</td>
                             <td>${t.description}</td>
-                            <td style="color: ${t.type === 'expense' || t.type === 'investment' ? '#f5576c' : '#43e97b'}">
+                            <td style="color: ${t.type === 'expense' || t.type === 'investment' ? '#f5576c' : '#43e97b'}; font-weight: 600;">
                                 ${t.type === 'expense' || t.type === 'investment' ? '-' : '+'}₹${Math.abs(t.amount).toLocaleString('en-IN')}
                             </td>
-                            <td>₹${t.balance.toLocaleString('en-IN')}</td>
+                            <td style="font-weight: 600;">₹${t.balance.toLocaleString('en-IN')}</td>
                         </tr>
                     `).join('');
+                } else {
+                    document.getElementById('transactionsBody').innerHTML = '<tr><td colspan="6" style="text-align: center; color: #999;">No transactions yet</td></tr>';
                 }
             } catch (error) {
                 console.error('Error loading transactions:', error);
+                document.getElementById('transactionsBody').innerHTML = '<tr><td colspan="6" style="text-align: center; color: #f5576c;">Error loading transactions</td></tr>';
             }
         }
 
         async function loadMonthlyReport() {
             const month = document.getElementById('reportMonth').value;
-            if (!month) return;
+            if (!month || API_URL === 'PASTE_YOUR_GOOGLE_APPS_SCRIPT_URL_HERE') return;
             
             try {
                 const response = await fetch(`${API_URL}?action=getMonthlyReport&month=${month}`);
@@ -519,19 +502,24 @@
                         <div style="padding: 20px; background: #f8f9fa; border-radius: 8px;">
                             <h3 style="margin-bottom: 15px; color: #667eea;">Summary for ${formatMonth(month)}</h3>
                             <div style="display: grid; gap: 10px;">
-                                <div><strong>Total Contributions:</strong> ₹${data.totalContributions.toLocaleString('en-IN')}</div>
-                                <div><strong>Total Expenses:</strong> ₹${data.totalExpenses.toLocaleString('en-IN')}</div>
-                                <div><strong>Investments Made:</strong> ₹${data.totalInvestments.toLocaleString('en-IN')}</div>
-                                <div><strong>Net Change:</strong> <span style="color: ${data.netChange >= 0 ? '#43e97b' : '#f5576c'}">
-                                    ₹${data.netChange.toLocaleString('en-IN')}
-                                </span></div>
+                                <div><strong>Total Contributions:</strong> <span style="color: #43e97b;">₹${data.totalContributions.toLocaleString('en-IN')}</span></div>
+                                <div><strong>Total Expenses:</strong> <span style="color: #f5576c;">₹${data.totalExpenses.toLocaleString('en-IN')}</span></div>
+                                <div><strong>Investments Made:</strong> <span style="color: #764ba2;">₹${data.totalInvestments.toLocaleString('en-IN')}</span></div>
+                                <div style="padding-top: 10px; border-top: 2px solid #dee2e6; margin-top: 10px;">
+                                    <strong>Net Change:</strong> 
+                                    <span style="color: ${data.netChange >= 0 ? '#43e97b' : '#f5576c'}; font-size: 1.2em; font-weight: bold;">
+                                        ${data.netChange >= 0 ? '+' : ''}₹${data.netChange.toLocaleString('en-IN')}
+                                    </span>
+                                </div>
                             </div>
                             
-                            ${data.contributorBreakdown ? `
-                                <h4 style="margin-top: 20px; margin-bottom: 10px;">Contributions by Person:</h4>
+                            ${data.contributorBreakdown && Object.keys(data.contributorBreakdown).length > 0 ? `
+                                <h4 style="margin-top: 20px; margin-bottom: 10px; color: #667eea;">Contributions by Person:</h4>
                                 <div style="display: grid; gap: 8px;">
                                     ${Object.entries(data.contributorBreakdown).map(([name, amount]) => 
-                                        `<div>${name}: ₹${amount.toLocaleString('en-IN')}</div>`
+                                        `<div style="background: white; padding: 8px; border-radius: 5px;">
+                                            <strong>${name}:</strong> ₹${amount.toLocaleString('en-IN')}
+                                        </div>`
                                     ).join('')}
                                 </div>
                             ` : ''}
@@ -541,27 +529,25 @@
                 }
             } catch (error) {
                 console.error('Error loading monthly report:', error);
+                showAlert('Error loading monthly report', 'error');
             }
         }
 
-        async function handleAddTransaction() {
-            // Validate required fields
-            const type = document.getElementById('type').value;
-            const description = document.getElementById('description').value;
-            const amount = document.getElementById('amount').value;
-            const date = document.getElementById('date').value;
+        document.getElementById('transactionForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
             
-            if (!date || !type || !description || !amount) {
-                showAlert('Please fill in all required fields', 'error');
+            if (API_URL === 'PASTE_YOUR_GOOGLE_APPS_SCRIPT_URL_HERE') {
+                showAlert('Please configure Google Apps Script URL first', 'error');
                 return;
             }
             
+            const type = document.getElementById('type').value;
             const transaction = {
-                date: date,
+                date: document.getElementById('date').value,
                 type: type,
                 contributor: type === 'contribution' ? document.getElementById('contributor').value : '',
-                description: description,
-                amount: parseFloat(amount),
+                description: document.getElementById('description').value,
+                amount: parseFloat(document.getElementById('amount').value),
                 investmentValue: type === 'investment' ? parseFloat(document.getElementById('investmentValue').value) || 0 : 0
             };
             
@@ -578,28 +564,23 @@
                 const result = await response.json();
                 
                 if (result.success) {
-                    showAlert('Transaction added successfully!', 'success');
-                    // Reset form
-                    document.getElementById('type').value = '';
-                    document.getElementById('contributor').value = '';
-                    document.getElementById('description').value = '';
-                    document.getElementById('amount').value = '';
-                    document.getElementById('investmentValue').value = '';
+                    showAlert('✅ Transaction added successfully!', 'success');
+                    document.getElementById('transactionForm').reset();
                     document.getElementById('date').value = new Date().toISOString().split('T')[0];
-                    toggleFields();
+                    toggleFields(); // Reset field visibility
                     loadDashboard();
                     loadTransactions();
                 } else {
-                    showAlert('Error adding transaction: ' + result.message, 'error');
+                    showAlert('❌ Error adding transaction: ' + result.message, 'error');
                 }
             } catch (error) {
-                showAlert('Error: ' + error.message, 'error');
+                showAlert('❌ Error: ' + error.message, 'error');
             }
-        }
+        });
 
         function showAlert(message, type) {
             const alertContainer = document.getElementById('alertContainer');
-            const alertClass = type === 'success' ? 'alert-success' : 'alert-warning';
+            const alertClass = type === 'success' ? 'alert-success' : type === 'error' ? 'alert-error' : 'alert-warning';
             alertContainer.innerHTML = `<div class="alert ${alertClass}">${message}</div>`;
             setTimeout(() => {
                 alertContainer.innerHTML = '';
@@ -615,6 +596,10 @@
             const [year, month] = monthString.split('-');
             const date = new Date(year, month - 1);
             return date.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+        }
+
+        function capitalizeFirst(str) {
+            return str.charAt(0).toUpperCase() + str.slice(1);
         }
     </script>
 </body>
